@@ -15,15 +15,20 @@ MODE_600 = int("600", 8)
 
 
 class JSONStore(MutableMapping):
-    def __init__(self, path, json_kw=None, mode=MODE_600):
+    def __init__(self, path, json_kw=None, mode=MODE_600, *, encoding=None):
         """Create a JSONStore object backed by the file at `path`.
 
         If a dict is passed in as `json_kw`, it will be used as keyword
         arguments to the json module.
+
+        Pass encoding="utf-8" for portable Unicode JSON files regardless
+        of the system locale. The default (None) preserves the historical
+        platform-dependent encoding for compatibility with existing stores.
         """
         self.path = path
         self.json_kw = json_kw or {}
         self.mode = mode
+        self.encoding = encoding
 
         self._data = {}
 
@@ -35,7 +40,7 @@ class JSONStore(MutableMapping):
             return
 
         # load the whole store
-        with open(path, "r") as fp:
+        with open(path, "r", encoding=self.encoding) as fp:
             self.update(json.load(fp))
             self._needs_sync = False
 
@@ -62,7 +67,9 @@ class JSONStore(MutableMapping):
     def _mktemp(self):
         prefix = os.path.basename(self.path) + "."
         dirname = os.path.dirname(self.path)
-        return NamedTemporaryFile(mode="w", prefix=prefix, dir=dirname, delete=False)
+        return NamedTemporaryFile(
+            mode="w", prefix=prefix, dir=dirname, delete=False, encoding=self.encoding
+        )
 
     def sync(self, json_kw=None, force=False):
         """Atomically write the entire store to disk if it's changed.
